@@ -1,8 +1,8 @@
 # In-Ear EEG Sleep Stage Classifier
 
-This repository builds and evaluates a five-class sleep-stage classifier from in-ear EEG. It uses the `ELE − ERE` bipolar signal from OpenNeuro dataset `ds005185` (EESM19) and the dataset's `Scoring1` annotations. The project also includes a YASA baseline comparison between in-ear EEG and scalp PSG (`C3 − M2`).
+This repository builds and evaluates a five-class sleep-stage classifier from in-ear EEG. It uses the `ELE − ERE` bipolar signal from OpenNeuro dataset `ds005185` (EESM19) and the dataset's `Scoring1` annotations. The project also includes a YASA baseline comparison between in-ear EEG and scalp PSG (`C3 − M2`). This was created for a New York Academy of Sciences competition in order to serve as a proof of concept for in-ear device that helps patients struggling with sleep by providing stimulation at key points in the sleep cycle. Most of the pre-existing models only classify reliably for Scalp data. 
 
-## Pipeline overview
+## overview
 
 1. Download EEG recordings and scoring metadata from the public OpenNeuro S3 bucket.
 2. Read each recording's `ELE` and `ERE` channels, resample to 100 Hz, and split the data into the 30-second epochs defined by `Scoring1`.
@@ -15,13 +15,6 @@ This repository builds and evaluates a five-class sleep-stage classifier from in
 - AWS CLI, used to copy public S3 objects without credentials
 - Python packages: `mne`, `numpy`, `pandas`, `scipy`, `scikit-learn`, `lightgbm`, `matplotlib`, and `yasa`
 
-There is no dependency lockfile in this repository. Install the packages in your Python environment, for example:
-
-```bash
-python3 -m pip install mne numpy pandas scipy scikit-learn lightgbm matplotlib yasa
-```
-
-Install and configure the AWS CLI separately if it is not already available. The scripts pass `--no-sign-request` for public data access.
 
 ## Run the pipeline
 
@@ -69,20 +62,10 @@ The cohort builder processes 10 fixed subjects across sessions `001`–`004` (40
 - `results/ear_lightgbm/run_config.json`: model parameters, feature schema, and cohort accounting
 - `results/ear_lightgbm/*.png`: confusion matrix and feature-importance plots
 
-## Model details
-
-Each 30-second ear EEG epoch has time-domain features (amplitude statistics, line length, zero-crossing rate, and Hjorth parameters) and spectral features (delta through beta band power, relative power, ratios, entropy, and peak frequency). The model adds per-night median/IQR-scaled features and temporal context: lags and leads at 1, 2, and 4 epochs, plus centered five-epoch rolling summaries for selected features.
-
-The model's class order is Wake, N1, N2, N3, REM. Cross-validation leaves out one subject at a time. Reported smoothed scores apply 3- or 5-epoch median filters to the out-of-fold predictions.
-
 ## Existing results
 
 The checked-in report records 29,021 retained epochs from 10 subjects. Raw leave-one-subject-out accuracy is 78.6%, Cohen's kappa is 0.697, and macro-F1 is 0.730. On the single held-out `sub-016:001` recording, the report gives LightGBM accuracy of 68.3%; the stored YASA results give 18.0% for in-ear EEG and 88.0% for scalp PSG on the same 690 scored epochs. See [`results/ear_lightgbm/report.md`](results/ear_lightgbm/report.md) and [`results/yasa/sub-016_ses-001_comparison.md`](results/yasa/sub-016_ses-001_comparison.md).
 
 ## Caveats
-
-- Temporal context includes future epochs, so the reported classifier is for offline staging and is not a real-time model.
-- The cohort builder removes artifact/unscored and signal-invalid epochs before training. Context and per-night scaling therefore operate on the remaining rows; removed epochs are not available to those calculations.
+- Context includes future epochs, so the reported classifier is for offline staging and is not a real-time model.
 - Four of the 40 planned cohort nights were excluded: three with no finite ear-channel samples and one with the mismatched EEGLAB files described above. Some retained nights also have substantial signal-invalid epoch counts; see the run configuration and cohort manifest.
-- The `sub-016:001` comparison is one held-out night, not an independent validation study. The stored YASA comparison covers this night only.
-- The scripts expect local input files and Python dependencies to be present. The repository does not include raw EEG or the generated cohort CSV.
